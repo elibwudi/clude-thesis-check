@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>登录测试</title>
+</head>
+<body>
+    <h2>登录测试页面</h2>
+    <div id="status"></div>
+    <form id="loginForm">
+        <input type="text" id="username" value="superadmin" placeholder="用户名">
+        <input type="password" id="password" value="admin123" placeholder="密码">
+        <button type="submit">登录</button>
+    </form>
+    <pre id="result"></pre>
+
+    <script>
+        const API_BASE = window.location.origin + '/api/v1';
+
+        document.getElementById('loginForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            document.getElementById('status').textContent = '正在登录...';
+
+            const username = document.getElementById('username').value;
+            const password = document.getElementById('password').value;
+
+            console.log('开始登录', username);
+            console.log('API_BASE:', API_BASE);
+
+            try {
+                const response = await fetch(`${API_BASE}/auth/login`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+
+                console.log('响应状态:', response.status);
+                const result = await response.json();
+                console.log('响应数据:', result);
+
+                document.getElementById('result').textContent = JSON.stringify(result, null, 2);
+
+                if (response.ok) {
+                    document.getElementById('status').textContent = '登录成功！';
+                    localStorage.setItem('token', result.token);
+                } else {
+                    document.getElementById('status').textContent = '登录失败: ' + (result.error || '未知错误');
+                }
+            } catch (error) {
+                console.error('登录错误:', error);
+                document.getElementById('status').textContent = '网络错误: ' + error.message;
+            }
+        });
+    </script>
+</body>
+</html>

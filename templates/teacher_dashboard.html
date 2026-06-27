@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>教师工作台 - 学位论文AI初核系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/auth.css">
+    <link rel="stylesheet" href="/static/css/dashboard.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <!-- 顶部导航栏 -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <span>🎓 学位论文AI初核系统</span>
+            </div>
+            <div class="navbar-user">
+                <span id="welcomeMessage">欢迎，教师</span>
+                <button class="btn-logout" onclick="logout()">退出</button>
+            </div>
+        </nav>
+
+        <!-- 主要内容区 -->
+        <main class="main-content">
+            <!-- 统计卡片 -->
+            <div class="stats-cards">
+                <div class="stat-card stat-primary">
+                    <div class="stat-number" id="statAwaiting">-</div>
+                    <div class="stat-label">待审核</div>
+                </div>
+                <div class="stat-card stat-success">
+                    <div class="stat-number" id="statCompleted">-</div>
+                    <div class="stat-label">已完成</div>
+                </div>
+                <div class="stat-card stat-total">
+                    <div class="stat-number" id="statTotal">-</div>
+                    <div class="stat-label">总计</div>
+                </div>
+            </div>
+
+            <!-- 快速操作区 -->
+            <div class="quick-actions">
+                <div class="action-card upload-card">
+                    <h3>📤 上传论文进行AI分析</h3>
+                    <p>上传PDF论文，AI将自动分析格式、内容、结构等问题</p>
+                    <input type="file" id="pdfInput" accept=".pdf" style="display: none;" onchange="handleFileSelect(event)">
+                    <button class="btn btn-primary btn-lg" onclick="document.getElementById('pdfInput').click()">
+                        选择PDF文件
+                    </button>
+                    <div id="selectedFile" class="selected-file" style="display: none;"></div>
+                    <button id="uploadBtn" class="btn btn-success" style="display: none;" onclick="uploadPDF()">
+                        开始分析
+                    </button>
+                </div>
+
+                <div class="action-card workflow-card">
+                    <h3>📋 工作流程</h3>
+                    <div class="workflow-steps">
+                        <div class="step step-active">
+                            <div class="step-number">1</div>
+                            <div class="step-text">上传PDF</div>
+                        </div>
+                        <div class="step-arrow">→</div>
+                        <div class="step">
+                            <div class="step-number">2</div>
+                            <div class="step-text">AI分析</div>
+                        </div>
+                        <div class="step-arrow">→</div>
+                        <div class="step">
+                            <div class="step-number">3</div>
+                            <div class="step-text">人工确认</div>
+                        </div>
+                        <div class="step-arrow">→</div>
+                        <div class="step">
+                            <div class="step-number">4</div>
+                            <div class="step-text">生成报告</div>
+                        </div>
+                        <div class="step-arrow">→</div>
+                        <div class="step">
+                            <div class="step-number">5</div>
+                            <div class="step-text">下载PDF</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 筛选和搜索 -->
+            <div class="filter-bar">
+                <div class="filter-group">
+                    <label>状态筛选：</label>
+                    <select id="statusFilter" onchange="loadTasks()">
+                        <option value="">全部</option>
+                        <option value="pending">等待分析</option>
+                        <option value="analyzing">分析中</option>
+                        <option value="awaiting_human">待审核</option>
+                        <option value="human_incomplete">审核中</option>
+                        <option value="human_done">审核完成</option>
+                        <option value="finalized">已生成报告</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- 任务列表 -->
+            <div class="task-list">
+                <div class="task-list-header">
+                    <h2>📄 论文列表</h2>
+                </div>
+                <div id="taskList" class="task-items">
+                    <div class="loading">加载中...</div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- 消息提示 -->
+    <div id="messageToast" class="toast"></div>
+
+    <script>
+    let currentUser = null;
+    let selectedFile = null;
+    let uploadTasks = [];
+
+    // 页面加载时检查登录状态
+    window.addEventListener('DOMContentLoaded', () => {
+        checkAuth();
+    });
+
+    function checkAuth() {
+        const token = localStorage.getItem('token');
+        const userStr = localStorage.getItem('user');
+
+        if (!token || !userStr) {
+            window.location.href = '/login';
+            return false;
+        }
+
+        try {
+            currentUser = JSON.parse(userStr);
+            // 先显示基本欢迎语
+            updateUI();
+            // 然后异步加载组织信息，加载完成后会再次调用 updateUI()
+            loadOrgInfo();
+            // 加载任务列表
+            loadTasks();
+            return true;
+        } catch (e) {
+            logout();
+            return false;
+        }
+    }
+
+    async function loadOrgInfo() {
+        const token = localStorage.getItem('token');
+        try {
+            const response = await fetch('/api/v1/auth/me', {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                // 获取组织信息
+                if (data.user && data.user.org_id) {
+                    const orgResponse = await fetch(`/api/v1/organizations/${data.user.org_id}`, {
+                        headers: {
+                            'Authorization': `Bearer ${token}`
+                        }
+                    });
+
+                    if (orgResponse.ok) {
+                        const orgData = await orgResponse.json();
+                        currentUser.org_name = orgData.name;
+                        localStorage.setItem('user', JSON.stringify(currentUser));
+                        // 获取到组织信息后更新UI
+                        updateUI();
+                    }
+                }
+            }
+        } catch (e) {
+            console.error('Load org info error:', e);
+        }
+    }
+
+    function updateUI() {
+        if (currentUser) {
+            const orgName = currentUser.org_name || '高校';
+            const roleLabel = currentUser.role === 'teacher' ? '导师' :
+                            currentUser.role === 'admin' ? '管理员' :
+                            currentUser.role === 'super_admin' ? '超级管理员' : '用户';
+
+            document.getElementById('welcomeMessage').textContent =
+                `欢迎，来自 ${orgName} 的${roleLabel}`;
+        }
+    }
+
+    function handleFileSelect(event) {
+        selectedFile = event.target.files[0];
+        const selectedFileDiv = document.getElementById('selectedFile');
+        const uploadBtn = document.getElementById('uploadBtn');
+
+        if (selectedFile) {
+            if (!selectedFile.name.toLowerCase().endsWith('.pdf')) {
+                showToast('请选择PDF文件', 'error');
+                selectedFile = null;
+                selectedFileDiv.style.display = 'none';
+                uploadBtn.style.display = 'none';
+                return;
+            }
+
+            selectedFileDiv.textContent = `已选择: ${selectedFile.name}`;
+            selectedFileDiv.style.display = 'block';
+            uploadBtn.style.display = 'inline-block';
+        }
+    }
+
+    async function uploadPDF() {
+        if (!selectedFile) {
+            showToast('请先选择PDF文件', 'error');
+            return;
+        }
+
+        const token = localStorage.getItem('token');
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        const uploadBtn = document.getElementById('uploadBtn');
+        uploadBtn.disabled = true;
+        uploadBtn.textContent = '上传中...';
+
+        try {
+            const response = await fetch('/api/v1/analysis/submit', {
+                method: 'POST',
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                },
+                body: formData
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                showToast('论文上传成功，AI分析中...', 'success');
+                // 清空选择
+                selectedFile = null;
+                document.getElementById('pdfInput').value = '';
+                document.getElementById('selectedFile').style.display = 'none';
+                uploadBtn.style.display = 'none';
+
+                // 刷新列表
+                setTimeout(() => loadTasks(), 2000);
+            } else {
+                showToast(data.error || '上传失败', 'error');
+            }
+        } catch (error) {
+            console.error('Upload error:', error);
+            showToast('网络错误，请重试', 'error');
+        } finally {
+            uploadBtn.disabled = false;
+            uploadBtn.textContent = '开始分析';
+        }
+    }
+
+    async function loadTasks() {
+        const token = localStorage.getItem('token');
+        const statusFilter = document.getElementById('statusFilter').value;
+
+        try {
+            let url = '/api/v1/analysis/tasks?per_page=50';
+            if (statusFilter) {
+                url += '&status=' + statusFilter;
+            }
+
+            const response = await fetch(url, {
+                headers: {
+                    'Authorization': `Bearer ${token}`
+                }
+            });
+
+            if (response.status === 401) {
+                logout();
+                return;
+            }
+
+            const data = await response.json();
+
+            if (response.ok) {
+                uploadTasks = data.tasks || [];
+                renderTasks(uploadTasks);
+                updateStats(uploadTasks);
+            } else {
+                showToast('加载失败：' + (data.error || '未知错误'), 'error');
+            }
+        } catch (error) {
+            console.error('Load tasks error:', error);
+            showToast('网络错误，请重试', 'error');
+        }
+    }
+
+    function renderTasks(tasks) {
+        const container = document.getElementById('taskList');
+
+        if (tasks.length === 0) {
+            container.innerHTML = `
+                <div class="empty-state">
+                    <div class="empty-icon">📭</div>
+                    <p>暂无论文，请上传PDF开始</p>
+                </div>
+            `;
+            return;
+        }
+
+        container.innerHTML = tasks.map(task => {
+            const statusConfig = getStatusConfig(task.status);
+            const createdAt = new Date(task.created_at).toLocaleString('zh-CN');
+            const completedAt = task.completed_at ?
+                new Date(task.completed_at).toLocaleString('zh-CN') : '-';
+
+            return `
+                <div class="task-item ${task.status}">
+                    <div class="task-info">
+                        <div class="task-filename">📄 ${task.filename}</div>
+                        <div class="task-meta">
+                            <span>任务ID: ${task.task_id}</span>
+                            <span>提交: ${createdAt}</span>
+                            <span>完成: ${completedAt}</span>
+                        </div>
+                    </div>
+                    <div class="task-status">
+                        <span class="status-badge ${statusConfig.class}">${statusConfig.label}</span>
+                    </div>
+                    <div class="task-actions">
+                        ${getActionButtons(task)}
+                    </div>
+                </div>
+            `;
+        }).join('');
+    }
+
+    function getStatusConfig(status) {
+        const configs = {
+            'pending': { label: '等待分析', class: 'pending' },
+            'analyzing': { label: 'AI分析中', class: 'analyzing' },
+            'awaiting_human': { label: '待审核', class: 'awaiting' },
+            'human_incomplete': { label: '审核中', class: 'incomplete' },
+            'human_done': { label: '审核完成', class: 'done' },
+            'finalized': { label: '已生成报告', class: 'finalized' },
+            'failed': { label: '分析失败', class: 'failed' }
+        };
+        return configs[status] || { label: status, class: '' };
+    }
+
+    function getActionButtons(task) {
+        const buttons = [];
+
+        // 待审核状态 - 开始审核按钮
+        if (task.status === 'awaiting_human' || task.status === 'human_incomplete') {
+            buttons.push(`
+                <button class="btn btn-sm btn-primary"
+                        onclick="startReview('${task.task_id}')">
+                    开始审核
+                </button>
+            `);
+        }
+
+        // 分析中状态 - 等待提示
+        if (task.status === 'analyzing' || task.status === 'pending') {
+            buttons.push(`
+                <button class="btn btn-sm btn-secondary" disabled>
+                    等待分析...
+                </button>
+            `);
+        }
+
+        // 审核完成 - 查看报告
+        if (task.status === 'human_done' || task.status === 'finalized') {
+            buttons.push(`
+                <button class="btn btn-sm btn-info"
+                        onclick="viewReport('${task.task_id}')">
+                    查看报告
+                </button>
+            `);
+        }
+
+        // 已生成报告 - 下载按钮
+        if (task.status === 'finalized') {
+            buttons.push(`
+                <button class="btn btn-sm btn-success"
+                        onclick="downloadPDF('${task.task_id}')">
+                    下载PDF
+                </button>
+            `);
+            buttons.push(`
+                <button class="btn btn-sm btn-success"
+                        onclick="downloadExcel('${task.task_id}')">
+                    下载Excel
+                </button>
+            `);
+        }
+
+        // 失败状态 - 重试
+        if (task.status === 'failed') {
+            buttons.push(`
+                <button class="btn btn-sm btn-warning"
+                        onclick="showToast('请重新上传论文', 'info')">
+                    重新上传
+                </button>
+            `);
+        }
+
+        return buttons.join('');
+    }
+
+    function updateStats(tasks) {
+        const awaiting = tasks.filter(t =>
+            t.status === 'awaiting_human' || t.status === 'human_incomplete'
+        ).length;
+        const completed = tasks.filter(t =>
+            t.status === 'human_done' || t.status === 'finalized'
+        ).length;
+        const total = tasks.length;
+
+        document.getElementById('statAwaiting').textContent = awaiting;
+        document.getElementById('statCompleted').textContent = completed;
+        document.getElementById('statTotal').textContent = total;
+    }
+
+    function startReview(taskId) {
+        window.location.href = `/api/v1/human-review/${taskId}`;
+    }
+
+    function viewReport(taskId) {
+        window.location.href = `/api/v1/human-review/${taskId}/final`;
+    }
+
+    function downloadPDF(taskId) {
+        const token = localStorage.getItem('token');
+        window.open(`/api/v1/analysis/tasks/${taskId}/download/pdf`, '_blank');
+    }
+
+    function downloadExcel(taskId) {
+        const token = localStorage.getItem('token');
+        window.open(`/api/v1/analysis/tasks/${taskId}/download/excel`, '_blank');
+    }
+
+    function logout() {
+        localStorage.removeItem('token');
+        localStorage.removeItem('user');
+        window.location.href = '/login';
+    }
+
+    function showToast(message, type = 'info') {
+        const toast = document.getElementById('messageToast');
+        toast.textContent = message;
+        toast.className = `toast show ${type}`;
+        setTimeout(() => {
+            toast.className = 'toast';
+        }, 3000);
+    }
+
+    // 定时刷新列表（每10秒）
+    setInterval(() => {
+        if (currentUser) {
+            loadTasks();
+        }
+    }, 10000);
+    </script>
+</body>
+</html>

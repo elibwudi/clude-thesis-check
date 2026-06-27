@@ -1,0 +1,195 @@
+{% extends "base.html" %}
+{% block title %}人工审核工作台 - {{ task_id }}{% endblock %}
+{% block content %}
+<section class="page-head">
+  <div>
+    <h1>人工审核工作台</h1>
+    <p>逐项确认、修订或驳回，最终报告只采纳人工确认后的内容。</p>
+  </div>
+  <a class="button" href="/">返回首页</a>
+</section>
+
+<div class="review-info">
+  <div class="info-item">
+    <span class="label">论文文件：</span>
+    <span>{{ filename }}</span>
+  </div>
+  <div class="info-item">
+    <span class="label">审核人：</span>
+    <input type="text" id="reviewer" value="{{ reviewer }}" placeholder="请输入您的姓名">
+  </div>
+</div>
+
+<form id="reviewForm" class="review-form">
+  <input type="hidden" name="task_id" value="{{ task_id }}">
+
+  {% for issue in issues %}
+  <article class="issue-card {{ issue.severity }}">
+    <div class="issue-title">
+      <strong>{{ issue.issue_id }} · {{ issue.category }}</strong>
+      <span class="severity-badge {{ issue.severity }}">{{ issue.severity }}</span>
+    </div>
+
+    <div class="grid-edit">
+      <label>分类
+        <select name="category__{{ issue.issue_id }}">
+          <option value="format" {% if issue.category == 'format' %}selected{% endif %}>格式问题</option>
+          <option value="content" {% if issue.category == 'content' %}selected{% endif %}>内容问题</option>
+          <option value="structure" {% if issue.category == 'structure' %}selected{% endif %}>结构问题</option>
+          <option value="reference" {% if issue.category == 'reference' %}selected{% endif %}>参考文献问题</option>
+          <option value="other" {% if issue.category == 'other' %}selected{% endif %}>其他问题</option>
+        </select>
+      </label>
+
+      <label>严重程度
+        <select name="severity__{{ issue.issue_id }}" class="severity-select">
+          <option value="low" {% if issue.severity == 'low' %}selected{% endif %}>低风险</option>
+          <option value="medium" {% if issue.severity == 'medium' %}selected{% endif %}>中风险</option>
+          <option value="high" {% if issue.severity == 'high' %}selected{% endif %}>高风险</option>
+        </select>
+      </label>
+
+      <label>位置
+        <textarea class="location-text" name="location__{{ issue.issue_id }}" rows="1">{{ issue.location }}</textarea>
+      </label>
+    </div>
+
+    {% if issue.image_filename %}
+    <figure class="page-shot">
+      <figcaption>论文截图：第 {{ issue.page_number }} 页</figcaption>
+      <img src="/api/v1/human-review/{{ task_id }}/page-image/{{ issue.image_filename }}"
+           alt="第 {{ issue.page_number }} 页论文截图">
+    </figure>
+    {% endif %}
+
+    <label>最终描述
+      <textarea name="description__{{ issue.issue_id }}" rows="2">{{ issue.description }}</textarea>
+    </label>
+
+    <label>最终建议
+      <textarea name="suggestion__{{ issue.issue_id }}" rows="2">{{ issue.suggestion }}</textarea>
+    </label>
+
+    <fieldset class="decision-radios">
+      <legend>人工决定</legend>
+      <label>
+        <input type="radio" name="decision__{{ issue.issue_id }}" value="accept"
+               {% if issue.decision == 'accept' %}checked{% endif %}> 采纳
+      </label>
+      <label>
+        <input type="radio" name="decision__{{ issue.issue_id }}" value="accept_with_edits"
+               {% if issue.decision == 'accept_with_edits' %}checked{% endif %}> 修订后采纳
+      </label>
+      <label>
+        <input type="radio" name="decision__{{ issue.issue_id }}" value="reject"
+               {% if issue.decision == 'reject' %}checked{% endif %}> 驳回
+      </label>
+      <label>
+        <input type="radio" name="decision__{{ issue.issue_id }}" value="offline"
+               {% if issue.decision == 'offline' %}checked{% endif %}> 线下确认
+      </label>
+      <label>
+        <input type="radio" name="decision__{{ issue.issue_id }}" value="pending"
+               {% if not issue.decision or issue.decision == 'pending' %}checked{% endif %}> 待处理
+      </label>
+    </fieldset>
+
+    <label>人工备注
+      <textarea name="note__{{ issue.issue_id }}" rows="1" placeholder="可选：添加备注信息">{{ issue.note }}</textarea>
+    </label>
+  </article>
+  {% endfor %}
+
+  <button type="submit" class="button primary sticky-submit">保存人工审核并生成最终报告</button>
+</form>
+
+<div id="statusMessage" class="status-message"></div>
+
+<script>
+const form = document.getElementById('reviewForm');
+const statusMessage = document.getElementById('statusMessage');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const reviewer = document.getElementById('reviewer').value.trim();
+  if (!reviewer || reviewer.toLowerCase() === 'admin') {
+    showMessage('请填写真实姓名，不能留空或使用admin', 'error');
+    return;
+  }
+
+  // 收集所有决策数据
+  const decisions = [];
+  const issueCards = document.querySelectorAll('.issue-card');
+
+  issueCards.forEach((card, index) => {
+    const issueId = card.querySelector('.issue-title strong').textContent.split(' · ')[0];
+    const category = card.querySelector(`select[name="category__${issueId}"]`).value;
+    const severity = card.querySelector(`select[name="severity__${issueId}"]`).value;
+    const location = card.querySelector(`textarea[name="location__${issueId}"]`).value;
+    const description = card.querySelector(`textarea[name="description__${issueId}"]`).value;
+    const suggestion = card.querySelector(`textarea[name="suggestion__${issueId}"]`).value;
+    const decision = card.querySelector(`input[name="decision__${issueId}"]:checked`)?.value || 'pending';
+    const note = card.querySelector(`textarea[name="note__${issueId}"]`).value;
+
+    decisions.push({
+      item_id: issueId,
+      category: category,
+      severity: severity,
+      location: location,
+      description: description,
+      suggestion: suggestion,
+      decision: decision,
+      note: note
+    });
+  });
+
+  // 检查是否有未完成的问题
+  const incomplete = decisions.filter(d => d.decision === 'pending' || d.decision === 'offline');
+
+  try {
+    const token = localStorage.getItem('token');
+    const response = await fetch(`/api/v1/human-review/${document.querySelector('input[name="task_id"]').value}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': `Bearer ${token}`
+      },
+      body: JSON.stringify({
+        reviewer: reviewer,
+        decisions: decisions
+      })
+    });
+
+    const result = await response.json();
+
+    if (response.ok) {
+      if (result.status === 'incomplete') {
+        showMessage(result.message, 'warning');
+      } else {
+        showMessage(result.message + '，即将跳转到最终报告...', 'success');
+        setTimeout(() => {
+          window.location.href = `/api/v1/human-review/${document.querySelector('input[name="task_id"]').value}/final`;
+        }, 2000);
+      }
+    } else {
+      showMessage(result.error || '提交失败', 'error');
+    }
+  } catch (error) {
+    showMessage('网络错误：' + error.message, 'error');
+  }
+});
+
+function showMessage(message, type) {
+  statusMessage.textContent = message;
+  statusMessage.className = `status-message ${type}`;
+  statusMessage.style.display = 'block';
+
+  if (type === 'success') {
+    setTimeout(() => {
+      statusMessage.style.display = 'none';
+    }, 5000);
+  }
+}
+</script>
+{% endblock %}

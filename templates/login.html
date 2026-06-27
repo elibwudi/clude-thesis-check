@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>用户登录 - 学位论文AI初核系统</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <link rel="stylesheet" href="/static/css/auth.css">
+</head>
+<body>
+    <div class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h1>🎓 学位论文AI初核系统</h1>
+                <p class="auth-subtitle">请登录以继续</p>
+            </div>
+
+            <form id="loginForm" class="login-form">
+                <div class="form-group">
+                    <label for="username">用户名</label>
+                    <input type="text" id="username" name="username" required
+                           placeholder="请输入用户名" autocomplete="username">
+                </div>
+
+                <div class="form-group">
+                    <label for="password">密码</label>
+                    <input type="password" id="password" name="password" required
+                           placeholder="请输入密码" autocomplete="current-password">
+                </div>
+
+                <div id="errorMessage" class="error-message"></div>
+                <div id="successMessage" class="success-message"></div>
+
+                <button type="submit" class="btn btn-primary btn-block" id="loginBtn">
+                    <span class="btn-text">登录</span>
+                    <span class="btn-loading" style="display: none;">登录中...</span>
+                </button>
+            </form>
+
+            <div class="auth-footer">
+                <p>忘记密码？请联系系统管理员</p>
+                <p><a href="/">← 返回首页</a></p>
+            </div>
+        </div>
+
+        <div class="auth-info">
+            <h3>🔐 登录说明</h3>
+            <ul>
+                <li><strong>教师用户</strong>：登录后可进行论文初审工作</li>
+                <li><strong>学生用户</strong>：登录后可提交论文进行AI分析</li>
+                <li><strong>管理员</strong>：登录后可管理用户和配额</li>
+            </ul>
+            <h3>📋 工作流程</h3>
+            <ol>
+                <li>学生上传PDF论文</li>
+                <li>AI智能分析（Claude 4.8 Opus）</li>
+                <li>教师人工确认</li>
+                <li>生成最终报告</li>
+            </ol>
+        </div>
+    </div>
+
+    <script>
+    const loginForm = document.getElementById('loginForm');
+    const loginBtn = document.getElementById('loginBtn');
+    const btnText = loginBtn.querySelector('.btn-text');
+    const btnLoading = loginBtn.querySelector('.btn-loading');
+    const errorMessage = document.getElementById('errorMessage');
+    const successMessage = document.getElementById('successMessage');
+
+    function showError(message) {
+        errorMessage.textContent = message;
+        errorMessage.style.display = 'block';
+        successMessage.style.display = 'none';
+    }
+
+    function showSuccess(message) {
+        successMessage.textContent = message;
+        successMessage.style.display = 'block';
+        errorMessage.style.display = 'none';
+    }
+
+    function hideMessages() {
+        errorMessage.style.display = 'none';
+        successMessage.style.display = 'none';
+    }
+
+    function setLoading(loading) {
+        loginBtn.disabled = loading;
+        btnText.style.display = loading ? 'none' : 'inline';
+        btnLoading.style.display = loading ? 'inline' : 'none';
+    }
+
+    loginForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        hideMessages();
+        setLoading(true);
+
+        const username = document.getElementById('username').value.trim();
+        const password = document.getElementById('password').value;
+
+        if (!username || !password) {
+            showError('请输入用户名和密码');
+            setLoading(false);
+            return;
+        }
+
+        try {
+            const response = await fetch('/api/v1/auth/login', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    username: username,
+                    password: password
+                })
+            });
+
+            const data = await response.json();
+
+            if (response.ok) {
+                // 保存 Token
+                localStorage.setItem('token', data.token);
+                localStorage.setItem('user', JSON.stringify(data.user));
+
+                showSuccess('登录成功，正在跳转...');
+
+                // 根据角色跳转
+                setTimeout(() => {
+                    const role = data.user.role;
+                    if (role === 'teacher' || role === 'admin' || role === 'super_admin') {
+                        window.location.href = '/dashboard';
+                    } else {
+                        window.location.href = '/student';
+                    }
+                }, 1000);
+            } else {
+                showError(data.error || '登录失败，请重试');
+            }
+        } catch (error) {
+            showError('网络错误，请检查连接后重试');
+            console.error('Login error:', error);
+        } finally {
+            setLoading(false);
+        }
+    });
+
+    // 回车键提交
+    document.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            loginForm.dispatchEvent(new Event('submit'));
+        }
+    });
+    </script>
+</body>
+</html>

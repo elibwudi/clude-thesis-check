@@ -1,0 +1,250 @@
+/* 人工审核界面样式 */
+
+.page-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 20px 0;
+    border-bottom: 1px solid #ddd;
+    margin-bottom: 20px;
+}
+
+.page-head h1 {
+    margin: 0;
+    color: #333;
+}
+
+.page-head p {
+    margin: 5px 0 0 0;
+    color: #666;
+}
+
+.button {
+    padding: 10px 20px;
+    border: none;
+    border-radius: 5px;
+    cursor: pointer;
+    text-decoration: none;
+    display: inline-block;
+}
+
+.button.primary {
+    background: #667eea;
+    color: white;
+}
+
+.button.primary:hover {
+    background: #5568d3;
+}
+
+.review-info {
+    background: #f9f9f9;
+    padding: 15px;
+    border-radius: 5px;
+    margin-bottom: 20px;
+    display: flex;
+    gap: 30px;
+}
+
+.review-info .info-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.review-info .label {
+    font-weight: bold;
+    color: #333;
+}
+
+.review-info input[type="text"] {
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-size: 14px;
+}
+
+.review-form {
+    max-width: 900px;
+}
+
+.issue-card {
+    background: white;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    margin-bottom: 20px;
+    border-left: 4px solid #ddd;
+}
+
+.issue-card.high {
+    border-left-color: #dc3545;
+}
+
+.issue-card.medium {
+    border-left-color: #ffc107;
+}
+
+.issue-card.low {
+    border-left-color: #28a745;
+}
+
+.issue-title {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 15px;
+}
+
+.issue-title strong {
+    font-size: 18px;
+    color: #333;
+}
+
+.severity-badge {
+    padding: 3px 10px;
+    border-radius: 3px;
+    font-size: 12px;
+    font-weight: bold;
+    color: white;
+}
+
+.severity-badge.high {
+    background: #dc3545;
+}
+
+.severity-badge.medium {
+    background: #ffc107;
+}
+
+.severity-badge.low {
+    background: #28a745;
+}
+
+.grid-edit {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.grid-edit label {
+    display: flex;
+    flex-direction: column;
+}
+
+.grid-edit select,
+.grid-edit textarea {
+    margin-top: 5px;
+    padding: 8px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-size: 14px;
+}
+
+.page-shot {
+    margin: 15px 0;
+    text-align: center;
+}
+
+.page-shot figcaption {
+    color: #666;
+    margin-bottom: 10px;
+    font-size: 14px;
+}
+
+.page-shot img {
+    max-width: 100%;
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    max-height: 400px;
+}
+
+.issue-card label {
+    display: block;
+    margin: 10px 0;
+}
+
+.issue-card textarea {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #ddd;
+    border-radius: 3px;
+    font-family: inherit;
+    resize: vertical;
+}
+
+.decision-radios {
+    border: 1px solid #ddd;
+    border-radius: 5px;
+    padding: 15px;
+    margin: 15px 0;
+}
+
+.decision-radios legend {
+    font-weight: bold;
+    color: #333;
+    padding: 0 10px;
+}
+
+.decision-radios label {
+    display: inline-block;
+    margin-right: 20px;
+    cursor: pointer;
+}
+
+.decision-radios input[type="radio"] {
+    margin-right: 5px;
+}
+
+.sticky-submit {
+    position: sticky;
+    bottom: 20px;
+    width: 100%;
+    max-width: 900px;
+    padding: 15px;
+    font-size: 16px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.status-message {
+    display: none;
+    padding: 15px;
+    border-radius: 5px;
+    margin-top: 20px;
+    font-weight: bold;
+}
+
+.status-message.success {
+    background: #d4edda;
+    color: #155724;
+    border: 1px solid #c3e6cb;
+}
+
+.status-message.error {
+    background: #f8d7da;
+    color: #721c24;
+    border: 1px solid #f5c6cb;
+}
+
+.status-message.warning {
+    background: #fff3cd;
+    color: #856404;
+    border: 1px solid #ffeeba;
+}
+
+@media (max-width: 768px) {
+    .grid-edit {
+        grid-template-columns: 1fr;
+    }
+
+    .review-info {
+        flex-direction: column;
+        gap: 10px;
+    }
+
+    .decision-radios label {
+        display: block;
+        margin-bottom: 10px;
+    }
+}

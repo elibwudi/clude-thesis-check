@@ -1,0 +1,36 @@
+{
+  "app": {
+    "secret_key": "change-this-in-production",
+    "debug": true,
+    "max_content_length": 83886080
+  },
+  "database": {
+    "host": "localhost",
+    "port": 3306,
+    "name": "thesis_check",
+    "user": "root",
+    "password": "your_password"
+  },
+  "ai_provider": "openrouter",
+  "openrouter": {
+    "api_key": "sk-or-v1-your-key-here",
+    "model": "anthropic/claude-4.8-opus",
+    "site_url": "https://your-domain.com",
+    "app_name": "Clude Thesis Check"
+  },
+  "jwt": {
+    "secret_key": "your-jwt-secret-key",
+    "algorithm": "HS256",
+    "expiration_hours": 24
+  },
+  "storage": {
+    "type": "local",
+    "local_path": "./storage",
+    "oss": {
+      "access_key": "",
+      "secret_key": "",
+      "bucket": "",
+      "endpoint": ""
+    }
+  }
+}
