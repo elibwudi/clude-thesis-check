@@ -1,4 +1,4 @@
-# Clude Thesis Check - 多租户SaaS论文审核系统
+# Cloud Thesis Check - 多租户SaaS论文审核系统
 
 基于大语言模型的智能论文审核与质量评估平台，专为教育机构提供高效、准确的论文初核服务。
 
